@@ -1,21 +1,13 @@
 <?php
     $root = dirname(__DIR__);
 
-    require_once "$root/vendor/autoload.php";
-
-    $dotenv = Dotenv\Dotenv::createImmutable($root);
-    $dotenv->load();
-
-    $host = $_ENV['HOST'];
-    $db   = $_ENV['DB'];
-    $user = $_ENV['USER'];
-    $pass = $_ENV['PASS'];
 
     try {
-        $pdo = new PDO("mysql:host=$host;dbname=$db;charset=utf8", $user, $pass);
+        $root = dirname(__DIR__);
+        require_once $root . '/config/database.php';
 
         $stmt = $pdo->prepare("SELECT * FROM customers WHERE id = :user_id");
-        $stmt->execute(['user_id' => $_ENV['USER_ID']]);
+        $stmt->execute(['user_id' => $user_id]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
         } catch (PDOException $e) {

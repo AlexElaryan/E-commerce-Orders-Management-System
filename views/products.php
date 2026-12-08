@@ -1,49 +1,3 @@
-<?php
-    $root = dirname(__DIR__);
-
-    require_once "$root/vendor/autoload.php";
-
-    $dotenv = Dotenv\Dotenv::createImmutable($root);
-    $dotenv->load();
-
-    $host = $_ENV['HOST'];
-    $db   = $_ENV['DB'];
-    $user = $_ENV['USER'];
-    $pass = $_ENV['PASS'];
-
-    try {
-        $pdo = new PDO("mysql:host=$host;dbname=$db;charset=utf8", $user, $pass);
-
-        $customerStmt = $pdo->prepare(
-            'SELECT order_currency FROM customers WHERE id = :customer_id'
-        );
-        $customerStmt->execute(['customer_id' => $_ENV['USER_ID']]);
-        $customer = $customerStmt->fetch(PDO::FETCH_ASSOC);
-        $selectedCurrency = $customer['order_currency'] ?? 'EUR';
-
-        $stmt = $pdo->prepare("SELECT * FROM products");
-        $stmt->execute();
-        $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        $imgStmt = $pdo->prepare("SELECT * FROM product_images");
-        $imgStmt->execute();
-        $images = $imgStmt->fetchAll(PDO::FETCH_ASSOC);
-        $imagesByProductId = [];
-
-        foreach ($images as $img) {
-            $pid = $img["product_id"];
-            $imagesByProductId[$pid][] = $img['image_url'];
-        }
-
-        foreach ($products as &$product) {
-            $product['image_url'] = $imagesByProductId[$product['id']] ?? null;
-        }
-        unset($product);
-    } catch (PDOException $e) {
-            echo "Connection failed: " . $e->getMessage();
-    }
-?>
-
 <section class="catalogue">
     <div class="page-heading">
         <p class="eyebrow">YOUR STORE</p>
@@ -52,7 +6,7 @@
     </div>
     <div class="section-heading">
         <h2>All products</h2>
-        <span><?php echo count($products) ?> products</span>
+        <span><?= count($products) ?> products</span>
     </div>
     <div class="product-grid">
         <?php foreach ($products as $product): ?>
@@ -71,15 +25,10 @@
                     <div class="product-footer">
                         <div>
                             <?php
-                            $priceColumn = $selectedCurrency === 'GBP'
-                                ? 'price_gbp_minor'
-                                : 'price_eur_minor';
+                            $priceColumn = $productModel->getPriceColumn();
                             $unitPrice = (int) ($product[$priceColumn] ?? 0);
                             ?>
-                            <strong>
-                                <?= $selectedCurrency === 'GBP' ? '£' : '€' ?>
-                                <?= number_format($unitPrice / 100, 2) ?>
-                            </strong>
+                            <strong><?= $productModel->formatMoney($unitPrice) ?></strong>
                             <span class="stock-status <?= $product['stock_quantity'] === 0 ? 'stock-status-red' : '' ?>">
                                 <i></i>
                                 <?php if ((int) $product['stock_quantity'] > 0): ?>

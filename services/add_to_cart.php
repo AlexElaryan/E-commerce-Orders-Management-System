@@ -25,16 +25,8 @@ if ($productId === false || $quantity === false) {
 
 $root = dirname(__DIR__);
 
-require_once $root . '/vendor/autoload.php';
-Dotenv\Dotenv::createMutable($root)->load();
-
 try {
-    $pdo = new PDO(
-        'mysql:host=' . $_ENV['HOST'] . ';dbname=' . $_ENV['DB'] . ';charset=utf8mb4',
-        $_ENV['USER'],
-        $_ENV['PASS'],
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-    );
+    require_once $root . '/config/database.php';
 
     $stmt = $pdo->prepare(
         'SELECT

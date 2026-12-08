@@ -10,10 +10,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $root = dirname(__DIR__);
-require_once $root . '/vendor/autoload.php';
-require_once __DIR__ . '/OrderServices.php';
 
-Dotenv\Dotenv::createMutable($root)->load();
+require_once __DIR__ . '/OrderServices.php';
 
 $orderId = filter_var($_POST['order_id'] ?? null, FILTER_VALIDATE_INT, [
     'options' => ['min_range' => 1],
@@ -27,12 +25,7 @@ if ($orderId === false || !in_array($action, ['pay_success', 'pay_failure', 'ref
 }
 
 try {
-    $pdo = new PDO(
-        'mysql:host=' . $_ENV['HOST'] . ';dbname=' . $_ENV['DB'] . ';charset=utf8mb4',
-        $_ENV['USER'],
-        $_ENV['PASS'],
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-    );
+    require_once $root . '/config/database.php';
     (new OrderService($pdo))->expireOrders();
     $pdo->beginTransaction();
 

@@ -1,9 +1,4 @@
 <?php
-$root = dirname(__DIR__);
-
-require_once $root . '/vendor/autoload.php';
-
-Dotenv\Dotenv::createMutable($root)->load();
 
 $orders = [];
 $ordersError = null;
@@ -15,12 +10,8 @@ $escape = static function ($value) {
 };
 
 try {
-    $pdo = new PDO(
-        'mysql:host=' . $_ENV['HOST'] . ';dbname=' . $_ENV['DB'] . ';charset=utf8mb4',
-        $_ENV['USER'],
-        $_ENV['PASS'],
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-    );
+    $root = dirname(__DIR__);
+    require_once $root . '/config/database.php';
 
     $stmt = $pdo->prepare(
         'SELECT
@@ -45,7 +36,7 @@ try {
         WHERE o.customer_id = :customer_id
         ORDER BY o.created_at DESC, oi.id ASC'
     );
-    $stmt->execute(['customer_id' => $_ENV['USER_ID']]);
+    $stmt->execute(['customer_id' => $user_id]);
 
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $orderId = $row['order_id'];

@@ -9,19 +9,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$root = dirname(__DIR__);
-require_once $root . '/vendor/autoload.php';
 require_once __DIR__ . '/OrderServices.php';
 
-Dotenv\Dotenv::createMutable($root)->load();
-
 try {
-    $pdo = new PDO(
-        'mysql:host=' . $_ENV['HOST'] . ';dbname=' . $_ENV['DB'] . ';charset=utf8mb4',
-        $_ENV['USER'],
-        $_ENV['PASS'],
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-    );
+    $root = dirname(__DIR__);
+    require $root . '/config/database.php';
 
     $email = trim((string) ($_POST['email'] ?? ''));
     $couponCode = strtoupper(trim((string) ($_POST['coupon_code'] ?? '')));

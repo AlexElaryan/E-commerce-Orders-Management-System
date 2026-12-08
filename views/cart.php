@@ -1,84 +1,12 @@
 <?php
-$cartItems = $_SESSION['cart'] ?? [];
-$cartError = $_SESSION['cart_error'] ?? null;
-$cartMessage = $_SESSION['cart_message'] ?? null;
-unset($_SESSION['cart_error'], $_SESSION['cart_message']);
-
-$escape = static function ($value) {
-    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-};
 $root = dirname(__DIR__);
-$formatMoney = static function ($amount) use (&$cartCurrency) {
-    $symbol = $cartCurrency === 'GBP' ? '£' : '€';
-    return $symbol . number_format(((int) $amount) / 100, 2);
-};
-
+require_once $root . '/config/database.php';
 require_once $root . '/services/couponCheck.php';
 require_once $root . '/services/OrderServices.php';
+require_once $root . '/models/CartModel.php';
 
-$cartCurrency = 'EUR';
-try {
-    require_once $root . '/vendor/autoload.php';
-    Dotenv\Dotenv::createImmutable($root)->load();
-    $pdo = new PDO(
-        'mysql:host=' . $_ENV['HOST'] . ';dbname=' . $_ENV['DB'] . ';charset=utf8mb4',
-        $_ENV['USER'],
-        $_ENV['PASS'],
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-    );
-    $customerStmt = $pdo->prepare(
-        'SELECT id, email, order_currency FROM customers WHERE id = :id'
-    );
-    $customerStmt->execute(['id' => $_ENV['USER_ID']]);
-    $customer = $customerStmt->fetch(PDO::FETCH_ASSOC);
-    if ($customer) {
-        $cartCurrency = $customer['order_currency'];
-    }
-} catch (Throwable $exception) {
-    $customer = ['email' => '', 'order_currency' => 'EUR'];
-    error_log('Unable to load cart customer currency: ' . $exception->getMessage());
-}
-
-$priceColumn = $cartCurrency === 'GBP' ? 'price_gbp_minor' : 'price_eur_minor';
-
-$itemCount = 0;
-$subtotal = 0;
-$discountAmount = 0;
-$appliedCouponCode = (string) ($_SESSION['applied_coupon'] ?? '');
-foreach ($cartItems as $item) {
-    $quantity = max(0, (int) ($item['quantity'] ?? 0));
-    $itemCount += $quantity;
-    $subtotal += (int) ($item[$priceColumn] ?? 0) * $quantity;
-}
-
-if (
-    $appliedCouponCode !== ''
-    && $customer
-    && isset($pdo)
-    && (int) ($_SESSION['applied_coupon_customer_id'] ?? 0) === (int) $customer['id']
-) {
-    try {
-        $coupon = couponCheck($pdo, $appliedCouponCode, $customer);
-        $discountItems = [];
-        foreach ($cartItems as $item) {
-            $discountItems[] = [
-                'category' => $item['category'] ?? null,
-                'unit_price' => (int) ($item[$priceColumn] ?? 0),
-                'quantity' => max(0, (int) ($item['quantity'] ?? 0)),
-            ];
-        }
-        $discountAmount = (new OrderService($pdo))->calculateCategoryDiscount(
-            $discountItems,
-            $subtotal,
-            (string) $coupon['discount_percentage'],
-            $coupon['category']
-        );
-    } catch (RuntimeException $exception) {
-        unset($_SESSION['applied_coupon'], $_SESSION['applied_coupon_customer_id']);
-        $appliedCouponCode = '';
-        $cartError = $exception->getMessage();
-    }
-}
+$cart = new CartModel($pdo ?? null, $_SESSION, $user_id ?? null);
+$priceColumn = $cart->getPriceColumn();
 ?>
 
 <section class="cart-page">
@@ -88,13 +16,13 @@ if (
         <p class="page-description">A few things you picked out for your space.</p>
     </div>
 
-    <?php if ($cartError !== null): ?>
-        <div class="orders-message orders-message-error" role="alert"><?= $escape($cartError) ?></div>
-    <?php elseif ($cartMessage !== null): ?>
-        <div class="cart-feedback-success" role="status"><?= $escape($cartMessage) ?></div>
+    <?php if ($cart->error !== null): ?>
+        <div class="orders-message orders-message-error" role="alert"><?= $cart->escape($cart->error) ?></div>
+    <?php elseif ($cart->message !== null): ?>
+        <div class="cart-feedback-success" role="status"><?= $cart->escape($cart->message) ?></div>
     <?php endif; ?>
 
-    <?php if (count($cartItems) === 0): ?>
+    <?php if (empty($cart->items)): ?>
         <div class="cart-empty-state">
             <span class="cart-empty-icon" aria-hidden="true">⌑</span>
             <h2>Your cart is empty</h2>
@@ -105,46 +33,34 @@ if (
         <div class="cart-layout">
             <div class="cart-items">
                 <div class="cart-list-heading">
-                    <h2>Items in your bag <span class="cart-count-badge"><?= number_format($itemCount) ?> items</span></h2>
+                    <h2>Items in your bag <span class="cart-count-badge"><?= number_format($cart->itemCount) ?> items</span></h2>
                     <span>Price</span>
                 </div>
 
-                <?php foreach ($cartItems as $productId => $item): ?>
+                <?php foreach ($cart->items as $productId => $item): ?>
                     <?php
                     $name = (string) ($item['name'] ?? 'Product');
                     $quantity = max(1, (int) ($item['quantity'] ?? 1));
                     $unitPrice = (int) ($item[$priceColumn] ?? 0);
                     $stockQuantity = max(1, (int) ($item['stock_quantity'] ?? $quantity));
                     $allowOutOfStock = (bool) ($item['allow_out_of_stock'] ?? false);
-                    $imageUrl = !empty($item['image_url'])
-                        ? (string) $item['image_url']
-                        : 'assets/images/default-placeholder.png';
+                    $imageUrl = !empty($item['image_url']) ? (string) $item['image_url'] : 'assets/images/default-placeholder.png';
                     ?>
                     <article class="cart-item">
                         <div class="cart-item-image">
-                            <img src="<?= $escape($imageUrl) ?>" alt="<?= $escape($name) ?>">
+                            <img src="<?= $cart->escape($imageUrl) ?>" alt="<?= $cart->escape($name) ?>">
                         </div>
                         <div class="cart-item-details">
-                            <span class="cart-item-category"><?= $escape($item['category'] ?? 'PRODUCT') ?></span>
-                            <h3><?= $escape($name) ?></h3>
-                            <p><?= $formatMoney($unitPrice) ?> each</p>
-                            <div class="quantity-control" role="group" aria-label="Quantity for <?= $escape($name) ?>">
+                            <span class="cart-item-category"><?= $cart->escape($item['category'] ?? 'PRODUCT') ?></span>
+                            <h3><?= $cart->escape($name) ?></h3>
+                            <p><?= $cart->formatMoney($unitPrice) ?> each</p>
+                            <div class="quantity-control" role="group" aria-label="Quantity for <?= $cart->escape($name) ?>">
                                 <button class="quantity-step" type="button" data-quantity-step="-1" aria-label="Decrease quantity">−</button>
-                                <input
-                                    class="quantity-input"
-                                    type="number"
-                                    name="quantities[<?= (int) $productId ?>]"
-                                    form="checkout-form"
-                                    min="1"
-                                    step="1"
-                                    value="<?= $quantity ?>"
-                                    max="<?= $allowOutOfStock ? 999999 : $stockQuantity ?>"
-                                    aria-label="<?= $escape($name) ?> quantity"
-                                >
+                                <input class="quantity-input" type="number" name="quantities[<?= (int) $productId ?>]" form="checkout-form" min="1" step="1" value="<?= $quantity ?>" max="<?= $allowOutOfStock ? 999999 : $stockQuantity ?>" aria-label="<?= $cart->escape($name) ?> quantity">
                                 <button class="quantity-step" type="button" data-quantity-step="1" aria-label="Increase quantity">+</button>
                             </div>
                         </div>
-                        <strong class="cart-item-price"><?= $formatMoney($unitPrice * $quantity) ?></strong>
+                        <strong class="cart-item-price"><?= $cart->formatMoney($unitPrice * $quantity) ?></strong>
                     </article>
                 <?php endforeach; ?>
 
@@ -155,35 +71,36 @@ if (
                 <p class="eyebrow">YOUR ORDER</p>
                 <h2>Order summary</h2>
                 <div class="summary-row">
-                    <span>Subtotal <small>(<?= number_format($itemCount) ?> items)</small></span>
-                    <strong><?= $formatMoney($subtotal) ?></strong>
+                    <span>Subtotal <small>(<?= number_format($cart->itemCount) ?> items)</small></span>
+                    <strong><?= $cart->formatMoney($cart->subtotal) ?></strong>
                 </div>
                 <div class="summary-row">
-                    <span>Discount <small><?= $appliedCouponCode !== '' ? $escape($appliedCouponCode) : 'No coupon applied' ?></small></span>
-                    <strong class="discount-value">−<?= $formatMoney($discountAmount) ?></strong>
+                    <span>Discount <small><?= $cart->appliedCouponCode !== '' ? $cart->escape($cart->appliedCouponCode) : 'No coupon applied' ?></small></span>
+                    <strong class="discount-value">−<?= $cart->formatMoney($cart->discountAmount) ?></strong>
                 </div>
                 <div class="summary-row">
                     <span>VAT / taxes</span>
                     <strong class="calculated-value">Calculated at checkout</strong>
                 </div>
-                <div class="summary-row"><span>Delivery</span><strong class="free-delivery">Free</strong></div>
-                <div class="summary-total"><span>Total before tax</span><strong><?= $formatMoney($subtotal - $discountAmount) ?></strong></div>
+                <div class="summary-row">
+                    <span>Delivery</span>
+                    <strong class="free-delivery">Free</strong>
+                </div>
+                <div class="summary-total">
+                    <span>Total before tax</span>
+                    <strong><?= $cart->formatMoney($cart->getTotalBeforeTax()) ?></strong>
+                </div>
                 <p class="summary-note">Any coupon discount and applicable taxes will be reflected in your final order total.</p>
+                
                 <form id="checkout-form" action="services/checkout.php" method="POST">
                     <label>
                         Customer email
-                        <input type="email" name="email" value="<?= $escape($customer['email'] ?? '') ?>" required>
+                        <input type="email" name="email" value="<?= $cart->escape($cart->customerEmail) ?>" required>
                     </label>
                     <label>
                         Coupon code
-                        <input type="text" name="coupon_code" value="<?= $escape($appliedCouponCode) ?>" placeholder="Optional">
-                        <button
-                            type="submit"
-                            name="action"
-                            value="apply_coupon"
-                            class="coupon_check_btn"
-                            formaction="services/apply_coupon.php"
-                        >Apply</button>
+                        <input type="text" name="coupon_code" value="<?= $cart->escape($cart->appliedCouponCode) ?>" placeholder="Optional">
+                        <button type="submit" name="action" value="apply_coupon" class="coupon_check_btn" formaction="services/apply_coupon.php">Apply</button>
                     </label>
                     <button type="submit" class="primary-link">Place order</button>
                 </form>

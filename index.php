@@ -1,44 +1,20 @@
 <?php
+
+declare(strict_types=1);
+
 session_start();
-$request = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
-$basePath = dirname($_SERVER['SCRIPT_NAME']);
-if ($basePath !== '/' && $basePath !== '\\') {
-    $request = substr($request, strlen($basePath));
-}
+require_once __DIR__ . '/Router.php';
+require_once __DIR__ . '/controllers/PageController.php';
 
-$request = '/' . ltrim($request, '/');
+$router = new Router();
+$pageController = new PageController();
 
-$name = 'Orderly';
-$title = 'Orderly';
-$view = __DIR__ . '/views/404.php';
+$router->get('/', static fn() => $pageController->home());
+$router->get('/home', static fn() => $pageController->home());
+$router->get('/products', static fn() => $pageController->products());
+$router->get('/cart', static fn() => $pageController->cart());
+$router->get('/orders', static fn() => $pageController->orders());
 
-switch ($request) {
-    case '':
-    case '/':
-    case '/home':
-        $title = 'Home | Orderly';
-        $view = __DIR__ . '/views/home.php';
-        break;
+$router->dispatch();
 
-    case '/products':
-        $title = 'Products | Orderly';
-        $view = __DIR__ . '/views/products.php';
-        break;
-
-    case '/cart':
-        $title = 'Cart | Orderly';
-        $view = __DIR__ . '/views/cart.php';
-        break;
-
-    case '/orders':
-        $title = 'Orders | Orderly';
-        $view = __DIR__ . '/views/orders.php';
-        break;
-
-    default:
-        http_response_code(404);
-        break;
-}
-
-require __DIR__ . '/views/layout.php';

@@ -28,7 +28,11 @@ class OrderService
         if ($category !== null && $category !== '') {
             $eligibleSubtotal = 0;
             foreach ($items as $item) {
-                if (strcasecmp($item['category'], $category) === 0) {
+                if (
+                    isset($item['category'])
+                    && is_string($item['category'])
+                    && strcasecmp($item['category'], $category) === 0
+                ) {
                     $eligibleSubtotal += $item['unit_price'] * $item['quantity'];
                 }
             }
@@ -97,4 +101,3 @@ class OrderService
         }
     }
 }
-

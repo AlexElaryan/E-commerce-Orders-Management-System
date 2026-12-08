@@ -17,6 +17,7 @@
         $stmt = $pdo->prepare("SELECT * FROM customers WHERE id = :user_id");
         $stmt->execute(['user_id' => $_ENV['USER_ID']]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
+
         } catch (PDOException $e) {
             echo "Connection failed: " . $e->getMessage();
     }

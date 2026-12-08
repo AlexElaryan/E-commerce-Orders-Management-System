@@ -13,6 +13,9 @@ $formatMoney = static function ($amount) use (&$cartCurrency) {
     return $symbol . number_format(((int) $amount) / 100, 2);
 };
 
+require_once $root . '/services/couponCheck.php';
+require_once $root . '/services/OrderServices.php';
+
 $cartCurrency = 'EUR';
 try {
     require_once $root . '/vendor/autoload.php';
@@ -24,7 +27,7 @@ try {
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
     );
     $customerStmt = $pdo->prepare(
-        'SELECT email, order_currency FROM customers WHERE id = :id'
+        'SELECT id, email, order_currency FROM customers WHERE id = :id'
     );
     $customerStmt->execute(['id' => $_ENV['USER_ID']]);
     $customer = $customerStmt->fetch(PDO::FETCH_ASSOC);
@@ -40,10 +43,41 @@ $priceColumn = $cartCurrency === 'GBP' ? 'price_gbp_minor' : 'price_eur_minor';
 
 $itemCount = 0;
 $subtotal = 0;
+$discountAmount = 0;
+$appliedCouponCode = (string) ($_SESSION['applied_coupon'] ?? '');
 foreach ($cartItems as $item) {
     $quantity = max(0, (int) ($item['quantity'] ?? 0));
     $itemCount += $quantity;
     $subtotal += (int) ($item[$priceColumn] ?? 0) * $quantity;
+}
+
+if (
+    $appliedCouponCode !== ''
+    && $customer
+    && isset($pdo)
+    && (int) ($_SESSION['applied_coupon_customer_id'] ?? 0) === (int) $customer['id']
+) {
+    try {
+        $coupon = couponCheck($pdo, $appliedCouponCode, $customer);
+        $discountItems = [];
+        foreach ($cartItems as $item) {
+            $discountItems[] = [
+                'category' => $item['category'] ?? null,
+                'unit_price' => (int) ($item[$priceColumn] ?? 0),
+                'quantity' => max(0, (int) ($item['quantity'] ?? 0)),
+            ];
+        }
+        $discountAmount = (new OrderService($pdo))->calculateCategoryDiscount(
+            $discountItems,
+            $subtotal,
+            (string) $coupon['discount_percentage'],
+            $coupon['category']
+        );
+    } catch (RuntimeException $exception) {
+        unset($_SESSION['applied_coupon'], $_SESSION['applied_coupon_customer_id']);
+        $appliedCouponCode = '';
+        $cartError = $exception->getMessage();
+    }
 }
 ?>
 
@@ -125,15 +159,15 @@ foreach ($cartItems as $item) {
                     <strong><?= $formatMoney($subtotal) ?></strong>
                 </div>
                 <div class="summary-row">
-                    <span>Discount <small>No coupon applied</small></span>
-                    <strong class="discount-value">−€0.00</strong>
+                    <span>Discount <small><?= $appliedCouponCode !== '' ? $escape($appliedCouponCode) : 'No coupon applied' ?></small></span>
+                    <strong class="discount-value">−<?= $formatMoney($discountAmount) ?></strong>
                 </div>
                 <div class="summary-row">
                     <span>VAT / taxes</span>
                     <strong class="calculated-value">Calculated at checkout</strong>
                 </div>
                 <div class="summary-row"><span>Delivery</span><strong class="free-delivery">Free</strong></div>
-                <div class="summary-total"><span>Total before tax</span><strong><?= $formatMoney($subtotal) ?></strong></div>
+                <div class="summary-total"><span>Total before tax</span><strong><?= $formatMoney($subtotal - $discountAmount) ?></strong></div>
                 <p class="summary-note">Any coupon discount and applicable taxes will be reflected in your final order total.</p>
                 <form id="checkout-form" action="services/checkout.php" method="POST">
                     <label>
@@ -142,11 +176,17 @@ foreach ($cartItems as $item) {
                     </label>
                     <label>
                         Coupon code
-                        <input type="text" name="coupon_code" placeholder="Optional">
+                        <input type="text" name="coupon_code" value="<?= $escape($appliedCouponCode) ?>" placeholder="Optional">
+                        <button
+                            type="submit"
+                            name="action"
+                            value="apply_coupon"
+                            class="coupon_check_btn"
+                            formaction="services/apply_coupon.php"
+                        >Apply</button>
                     </label>
                     <button type="submit" class="primary-link">Place order</button>
                 </form>
-                <p class="secure-note"><span aria-hidden="true">◇</span> Secure checkout experience</p>
             </aside>
         </div>
     <?php endif; ?>

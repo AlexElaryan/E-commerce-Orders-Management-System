@@ -163,6 +163,7 @@ try {
 
     $pdo->commit();
     unset($_SESSION['cart']);
+    unset($_SESSION['applied_coupon'], $_SESSION['applied_coupon_customer_id']);
     $_SESSION['order_message'] = 'Order #' . $orderId . ' created successfully.';
     header('Location: ../orders');
     exit;

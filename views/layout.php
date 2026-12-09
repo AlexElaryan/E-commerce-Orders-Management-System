@@ -1,20 +1,3 @@
-<?php
-    $root = dirname(__DIR__);
-
-
-    try {
-        $root = dirname(__DIR__);
-        require_once $root . '/config/database.php';
-
-        $stmt = $pdo->prepare("SELECT * FROM customers WHERE id = :user_id");
-        $stmt->execute(['user_id' => $user_id]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        } catch (PDOException $e) {
-            echo "Connection failed: " . $e->getMessage();
-    }
-?>
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -104,11 +87,11 @@
                 <input type="search" placeholder="Search products..." aria-label="Search products">
             </label>
             <div class="head-user">
-                <span class="currency-badge"><?= $user['order_currency'] ?> <span>·</span> <?= $user['delivery_country'] ?></span>
+                <span class="currency-badge"><?= htmlspecialchars((string) ($user['order_currency'] ?? 'EUR'), ENT_QUOTES, 'UTF-8') ?> <span>·</span> <?= htmlspecialchars((string) ($user['delivery_country'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
                 <div class="user-lk">
                     <img src="assets/images/user.png" alt="">
                 </div>
-                <p><?= $user['name']?></p>
+                <p><?= htmlspecialchars((string) ($user['name'] ?? 'Customer'), ENT_QUOTES, 'UTF-8') ?></p>
             </div>
         </header>
         <main>

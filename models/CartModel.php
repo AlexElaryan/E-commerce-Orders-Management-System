@@ -44,7 +44,9 @@ class CartModel extends Model
         }
 
         try {
-            $coupon = couponCheck($this->pdo, $code, $this->customer);
+            $orderService = new OrderService($this->pdo);
+
+            $coupon = $orderService->couponCheck($this->pdo, $code, $this->customer);
             $priceCol = $this->getPriceColumn();
             $discountItems = [];
 
@@ -56,7 +58,6 @@ class CartModel extends Model
                 ];
             }
 
-            $orderService = new OrderService($this->pdo);
             $this->discountAmount = $orderService->calculateCategoryDiscount(
                 $discountItems,
                 $this->subtotal,

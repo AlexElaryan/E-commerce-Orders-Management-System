@@ -1,78 +1,8 @@
 <?php
-
-$orders = [];
-$ordersError = null;
-$currencyAmount = static function ($amount) {
-    return number_format(((int) $amount) / 100, 2);
-};
-$escape = static function ($value) {
-    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-};
-
-try {
-    $root = dirname(__DIR__);
-    require_once $root . '/config/database.php';
-
-    $stmt = $pdo->prepare(
-        'SELECT
-            o.id AS order_id,
-            o.currency,
-            o.subtotal,
-            o.discount_amount,
-            o.tax_amount,
-            o.total_amount,
-            o.status,
-            o.payment_status,
-            o.created_at,
-            oi.id AS item_id,
-            oi.product_id,
-            oi.quantity,
-            oi.unit_price,
-            oi.total_price,
-            p.name AS product_name
-        FROM orders o
-        LEFT JOIN order_items oi ON oi.order_id = o.id
-        LEFT JOIN products p ON p.id = oi.product_id
-        WHERE o.customer_id = :customer_id
-        ORDER BY o.created_at DESC, oi.id ASC'
-    );
-    $stmt->execute(['customer_id' => $user_id]);
-
-    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-        $orderId = $row['order_id'];
-
-        if (!isset($orders[$orderId])) {
-            $orders[$orderId] = [
-                'id' => $orderId,
-                'currency' => $row['currency'],
-                'subtotal' => $row['subtotal'],
-                'discount_amount' => $row['discount_amount'],
-                'tax_amount' => $row['tax_amount'],
-                'total_amount' => $row['total_amount'],
-                'status' => $row['status'],
-                'payment_status' => $row['payment_status'],
-                'created_at' => $row['created_at'],
-                'items' => [],
-            ];
-        }
-
-        if ($row['item_id'] !== null) {
-            $orders[$orderId]['items'][] = [
-                'product_id' => $row['product_id'],
-                'product_name' => $row['product_name'],
-                'quantity' => $row['quantity'],
-                'unit_price' => $row['unit_price'],
-                'total_price' => $row['total_price'],
-            ];
-        }
-    }
-
-    $orders = array_values($orders);
-} catch (PDOException $exception) {
-    error_log('Unable to load customer orders: ' . $exception->getMessage());
-    $ordersError = 'Your orders are temporarily unavailable. Please try again later.';
-}
-
+$orders = $ordersModel->orders;
+$ordersError = $ordersModel->ordersError;
+$escape = static fn ($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+$currencyAmount = static fn ($amount) => number_format(((int) $amount) / 100, 2);
 $orderCount = count($orders);
 $deliveredOrderCount = count(array_filter(
     $orders,
@@ -80,9 +10,8 @@ $deliveredOrderCount = count(array_filter(
         return strtolower((string) $order['status']) === 'completed';
     }
 ));
-$orderError = $_SESSION['order_error'] ?? null;
-$orderMessage = $_SESSION['order_message'] ?? null;
-unset($_SESSION['order_error'], $_SESSION['order_message']);
+$orderError = $ordersModel->error;
+$orderMessage = $ordersModel->message;
 ?>
 
 <section class="orders-page">

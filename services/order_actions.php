@@ -37,7 +37,7 @@ try {
     );
     $stmt->execute([
         'id' => $orderId,
-        'customer_id' => (int) $_ENV['USER_ID'],
+        'customer_id' => (int) $user_id,
     ]);
     $order = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$order) {

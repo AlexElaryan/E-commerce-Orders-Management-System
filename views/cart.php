@@ -1,12 +1,6 @@
 <?php
 $root = dirname(__DIR__);
-require_once $root . '/config/database.php';
-require_once $root . '/services/couponCheck.php';
 require_once $root . '/services/OrderServices.php';
-require_once $root . '/models/CartModel.php';
-
-$cart = new CartModel($pdo ?? null, $_SESSION, $user_id ?? null);
-$priceColumn = $cart->getPriceColumn();
 ?>
 
 <section class="cart-page">

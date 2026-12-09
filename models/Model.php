@@ -32,7 +32,11 @@ abstract class Model
         }
 
         try {
-            $stmt = $this->pdo->prepare('SELECT id, email, order_currency FROM customers WHERE id = :id');
+            $stmt = $this->pdo->prepare(
+                'SELECT *
+                 FROM customers
+                 WHERE id = :id'
+            );
             $stmt->execute(['id' => $userId]);
             $customer = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -44,6 +48,11 @@ abstract class Model
         } catch (Throwable $e) {
             error_log('Unable to load customer data: ' . $e->getMessage());
         }
+    }
+
+    public function getCustomer(): ?array
+    {
+        return $this->customer;
     }
 
     public function getPriceColumn(): string

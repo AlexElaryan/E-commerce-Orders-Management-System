@@ -17,4 +17,3 @@ $router->get('/cart', static fn() => $pageController->cart());
 $router->get('/orders', static fn() => $pageController->orders());
 
 $router->dispatch();
-

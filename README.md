@@ -48,6 +48,7 @@ For automatic independent expiration, schedule it with cron every minute:
 
 The process sets expired orders to `expired`, sets payment status to `expired`, and increases
 the customer's abandoned order count once per expiration.
+The home dashboard also checks expiration for the current customer when it loads.
 
 ## Business assumptions
 

@@ -1,17 +1,3 @@
-<?php
-    try {
-        $root = dirname(__DIR__);
-        require_once $root . '/config/database.php';
-
-        $stmt = $pdo->prepare("SELECT * FROM customers WHERE id = :user_id");
-        $stmt->execute(['user_id' => $user_id]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-        } catch (PDOException $e) {
-            echo "Connection failed: " . $e->getMessage();
-    }
-?>
-
-
 <section class="home-page">
     <div class="home-welcome">
         <div class="home-welcome-copy">
@@ -38,9 +24,8 @@
         <article class="stat-card">
             <span class="stat-icon stat-icon-green" aria-hidden="true">✓</span>
             <div>
-                <p>Delivered</p>
-                <strong><?= $user['abandoned_orders_count'] ?></strong>
-                <span>Everything arrived safely</span>
+                <p>Abandoned orders</p>
+                <strong><?= number_format((int) ($user['abandoned_orders_count'] ?? 0)) ?></strong>
             </div>
         </article>
         <article class="stat-card">

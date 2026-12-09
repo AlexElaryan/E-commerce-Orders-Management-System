@@ -9,8 +9,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-require_once __DIR__ . '/couponCheck.php';
-
 try {
     $couponCode = strtoupper(trim((string) ($_POST['coupon_code'] ?? '')));
     $email = trim((string) ($_POST['email'] ?? ''));
@@ -35,7 +33,9 @@ try {
         throw new RuntimeException('No customer exists with that email address.');
     }
 
-    couponCheck($pdo, $couponCode, $customer);
+    require_once __DIR__ . '/OrderServices.php';
+    $orderServices = new OrderService($pdo);
+    $orderServices->couponCheck($pdo, $couponCode, $customer);
 
     $submittedQuantities = $_POST['quantities'] ?? [];
     foreach ($submittedQuantities as $productId => $submittedQuantity) {
